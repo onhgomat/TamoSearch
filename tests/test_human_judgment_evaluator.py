@@ -34,15 +34,9 @@ def test_evaluates_fully_reviewed_query(evaluator):
         "queries": {
             "programming::Python memory management": {
                 "documents": {
-                    "https://example.com/a": {
-                        "relevance_grade": 3,
-                    },
-                    "https://example.com/b": {
-                        "relevance_grade": 0,
-                    },
-                    "https://example.com/c": {
-                        "relevance_grade": 2,
-                    },
+                    "https://example.com/a": {"relevance_grade": 3},
+                    "https://example.com/b": {"relevance_grade": 0},
+                    "https://example.com/c": {"relevance_grade": 2},
                 }
             }
         }
@@ -81,9 +75,7 @@ def test_excludes_partially_reviewed_query_from_averages(evaluator):
         "queries": {
             "programming::Python": {
                 "documents": {
-                    "https://example.com/a": {
-                        "relevance_grade": 3,
-                    }
+                    "https://example.com/a": {"relevance_grade": 3}
                 }
             }
         }
@@ -95,10 +87,9 @@ def test_excludes_partially_reviewed_query_from_averages(evaluator):
     assert report["summary"]["partially_reviewed_queries"] == 1
     assert report["queries"][0]["status"] == "partially_reviewed"
     assert report["queries"][0]["metrics"] is None
-
-    assert report["summary"]["metric_averages"][
-        "precision_at_k"
-    ] is None
+    assert (
+        report["summary"]["metric_averages"]["precision_at_k"] is None
+    )
 
 
 def test_identifies_query_without_candidates(evaluator):
@@ -125,7 +116,7 @@ def test_identifies_query_without_candidates(evaluator):
     assert report["summary"]["evaluated_queries"] == 0
 
 
-def test_detects_unknown_judgment_url(evaluator):
+def test_preserves_unknown_judgment_url_as_stale(evaluator):
     candidates = {
         "categories": [
             {
@@ -156,10 +147,14 @@ def test_detects_unknown_judgment_url(evaluator):
 
     report = evaluator.evaluate(candidates, judgments)
 
-    assert report["valid"] is False
+    assert report["valid"] is True
+    assert report["summary"]["stale_judgments_excluded"] == 1
+    assert report["summary"]["evaluated_queries"] == 0
+    assert report["queries"][0]["status"] == "unreviewed"
+    assert report["queries"][0]["stale_judgment_count"] == 1
     assert any(
-        "unknown candidate URL" in error
-        for error in report["errors"]
+        "stale judgment" in warning
+        for warning in report["warnings"]
     )
 
 
